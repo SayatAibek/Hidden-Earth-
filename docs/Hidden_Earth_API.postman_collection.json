@@ -1,0 +1,259 @@
+{
+  "info": {
+    "_postman_id": "6fe4f850-f256-44ce-92a9-da493c562f55",
+    "name": "Hidden Earth API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "58566528",
+    "_collection_link": "https://go.postman.co/collection/58566528-6fe4f850-f256-44ce-92a9-da493c562f55?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "01 - OpenTripMap Places",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "https://api.opentripmap.com/0.1/en/places/radius?radius=10000&lon=-67.4891&lat=-20.1338&kinds=natural&format=json&limit=10&apikey={{opentripmap_api_key}}",
+          "protocol": "https",
+          "host": [
+            "api",
+            "opentripmap",
+            "com"
+          ],
+          "path": [
+            "0.1",
+            "en",
+            "places",
+            "radius"
+          ],
+          "query": [
+            {
+              "key": "radius",
+              "value": "10000"
+            },
+            {
+              "key": "lon",
+              "value": "-67.4891"
+            },
+            {
+              "key": "lat",
+              "value": "-20.1338"
+            },
+            {
+              "key": "kinds",
+              "value": "natural"
+            },
+            {
+              "key": "format",
+              "value": "json"
+            },
+            {
+              "key": "limit",
+              "value": "10"
+            },
+            {
+              "key": "apikey",
+              "value": "{{opentripmap_api_key}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "02 - OpenTripMap Place Details",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "https://api.opentripmap.com/0.1/en/places/xid/R1769713?apikey={{opentripmap_api_key}}",
+          "protocol": "https",
+          "host": [
+            "api",
+            "opentripmap",
+            "com"
+          ],
+          "path": [
+            "0.1",
+            "en",
+            "places",
+            "xid",
+            "R1769713"
+          ],
+          "query": [
+            {
+              "key": "apikey",
+              "value": "{{opentripmap_api_key}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "03 - Get Saved Places",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "https://6b18004c130972d84bdce4e8.mockapi.io/api/v1/saved_places",
+          "protocol": "https",
+          "host": [
+            "6b18004c130972d84bdce4e8",
+            "mockapi",
+            "io"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "saved_places"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "04 - Add Saved Place",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "\n{\n  \"placeId\": \"199529\",\n  \"name\": \"Salar de Uyuni\",\n  \"country\": \"Bolivia\",\n  \"category\": \"Nature\",\n  \"visitDate\": \"2027-06-15\",\n  \"budget\": 500,\n  \"status\": \"wishlist\",\n  \"rating\": 5,\n  \"notes\": \"I want to visit the world's largest salt flat.\",\n  \"imageUrl\": \"https://upload.wikimedia.org/wikipedia/commons/\"\n}\n",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "https://6b18004c130972d84bdce4e8.mockapi.io/api/v1/saved_places",
+          "protocol": "https",
+          "host": [
+            "6b18004c130972d84bdce4e8",
+            "mockapi",
+            "io"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "saved_places"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "05 - Get Saved Place by ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "https://6b18004c130972d84bdce4e8.mockapi.io/api/v1/saved_places/1",
+          "protocol": "https",
+          "host": [
+            "6b18004c130972d84bdce4e8",
+            "mockapi",
+            "io"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "saved_places",
+            "1"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "06 - Update Saved Place",
+      "request": {
+        "method": "PUT",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "\n{\n  \"placeId\": \"199529\",\n  \"name\": \"Salar de Uyuni\",\n  \"country\": \"Bolivia\",\n  \"category\": \"Nature\",\n  \"visitDate\": \"2027-07-20\",\n  \"budget\": 800,\n  \"status\": \"planned\",\n  \"rating\": 5,\n  \"notes\": \"Trip planned! I want to visit during the dry season.\",\n  \"imageUrl\": \"https://upload.wikimedia.org/wikipedia/commons/\"\n}\n",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "https://6b18004c130972d84bdce4e8.mockapi.io/api/v1/saved_places/1",
+          "protocol": "https",
+          "host": [
+            "6b18004c130972d84bdce4e8",
+            "mockapi",
+            "io"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "saved_places",
+            "1"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "07 - Delete Saved Place",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "https://6b18004c130972d84bdce4e8.mockapi.io/api/v1/saved_places/2",
+          "protocol": "https",
+          "host": [
+            "6b18004c130972d84bdce4e8",
+            "mockapi",
+            "io"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "saved_places",
+            "2"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "08 - Search City Coordinates",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "https://api.opentripmap.com/0.1/en/places/geoname?name=Almaty&apikey=%7B%7Bopentripmap_api_key%7D%7D",
+          "protocol": "https",
+          "host": [
+            "api",
+            "opentripmap",
+            "com"
+          ],
+          "path": [
+            "0.1",
+            "en",
+            "places",
+            "geoname"
+          ],
+          "query": [
+            {
+              "key": "name",
+              "value": "Almaty"
+            },
+            {
+              "key": "apikey",
+              "value": "{{opentripmap_api_key}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    }
+  ]
+}

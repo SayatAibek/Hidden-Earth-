@@ -1,0 +1,27 @@
+
+# Flutter/Dart generated content
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+coverage/
+
+# Local Android and Apple build secrets
+**/key.properties
+**/*.jks
+**/*.keystore
+**/local.properties
+
+# Local development secrets
+.env
+.env.*
+!*.example
+secrets/
+
+# System/editor files
+.DS_Store
+.idea/
+
