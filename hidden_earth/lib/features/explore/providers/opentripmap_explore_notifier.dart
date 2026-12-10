@@ -77,6 +77,9 @@ class OpenTripMapExploreNotifier extends ChangeNotifier {
   bool _isLoading = false;
   ApiException? _error;
 
+  bool _isStale = false;
+  DateTime? _cacheSavedAt;
+
   ExploreRegion? _region;
   String _locationLabel;
   double _latitude;
@@ -95,20 +98,61 @@ class OpenTripMapExploreNotifier extends ChangeNotifier {
   ApiException? get error => _error;
   String get query => _query;
 
+  bool get isStale => _isStale;
+  DateTime? get cacheSavedAt => _cacheSavedAt;
+
   ExploreRegion? get region => _region;
   String get locationLabel => _locationLabel;
 
   bool get isEmpty => !_isLoading && _error == null && _places.isEmpty;
+
+  // Safely obtains cache metadata only if the repository
+  // supports offline cache status.
+  CacheAwareOpenTripMapSource? get _cacheSource => switch (_repository) {
+    CacheAwareOpenTripMapSource cached => cached,
+    _ => null,
+  };
 
   int _beginRequest() {
     final id = ++_requestId;
 
     _isLoading = true;
     _error = null;
+    _isStale = false;
+    _cacheSavedAt = null;
     _places = [];
+
     notifyListeners();
 
     return id;
+  }
+
+  void _readCacheStatus({
+    bool earlierCallWasCached = false,
+    DateTime? earlierCacheSavedAt,
+  }) {
+    final cache = _cacheSource;
+
+    if (cache == null) return;
+
+    _isStale = earlierCallWasCached || cache.lastResponseWasCached;
+
+    if (!_isStale) {
+      _cacheSavedAt = null;
+      return;
+    }
+
+    final first = earlierCallWasCached ? earlierCacheSavedAt : null;
+
+    final second = cache.lastResponseWasCached ? cache.lastCachedAt : null;
+
+    if (first == null) {
+      _cacheSavedAt = second;
+    } else if (second == null) {
+      _cacheSavedAt = first;
+    } else {
+      _cacheSavedAt = first.isBefore(second) ? first : second;
+    }
   }
 
   bool _isCurrent(int id) {
@@ -154,6 +198,7 @@ class OpenTripMapExploreNotifier extends ChangeNotifier {
       if (!_isCurrent(id)) return;
 
       _places = result;
+      _readCacheStatus();
     } on ApiException catch (exception) {
       if (!_isCurrent(id)) return;
 
@@ -180,6 +225,14 @@ class OpenTripMapExploreNotifier extends ChangeNotifier {
 
       if (!_isCurrent(id)) return;
 
+      // Capture the first API call's cache status
+      // before the second API call overwrites it.
+      final cache = _cacheSource;
+
+      final locationWasCached = cache?.lastResponseWasCached ?? false;
+
+      final locationCacheDate = cache?.lastCachedAt;
+
       _region = null;
       _locationLabel = location.label;
       _latitude = location.latitude;
@@ -196,6 +249,11 @@ class OpenTripMapExploreNotifier extends ChangeNotifier {
       if (!_isCurrent(id)) return;
 
       _places = result;
+
+      _readCacheStatus(
+        earlierCallWasCached: locationWasCached,
+        earlierCacheSavedAt: locationCacheDate,
+      );
     } on ApiException catch (exception) {
       if (!_isCurrent(id)) return;
 

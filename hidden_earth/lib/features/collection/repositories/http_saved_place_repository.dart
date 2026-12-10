@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
@@ -17,35 +19,54 @@ class HttpSavedPlaceRepository implements SavedPlaceRepository {
   );
 
   Uri _url([String? id]) {
-    if (id == null) return _baseUrl;
+    if (id == null) {
+      return _baseUrl;
+    }
+
     return Uri.parse('${_baseUrl.toString()}/${Uri.encodeComponent(id)}');
   }
+
+  // HTTP REQUEST AND ERROR HANDLING
 
   Future<http.Response> _send(Future<http.Response> Function() request) async {
     late final http.Response response;
 
     try {
-      response = await request();
+      response = await request().timeout(const Duration(seconds: 10));
+    } on TimeoutException {
+      throw const NoConnectionException();
+    } on SocketException {
+      throw const NoConnectionException();
     } on http.ClientException {
       throw const NoConnectionException();
     }
 
-    if (response.statusCode == 401) {
+    final status = response.statusCode;
+
+    if (status >= 200 && status < 300) {
+      return response;
+    }
+
+    if (status == 401) {
       throw const UnauthorizedException();
     }
 
-    if (response.statusCode == 404) {
+    if (status == 404) {
       throw const NotFoundException();
     }
 
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw BadResponseException(
-        'MockAPI returned HTTP ${response.statusCode}',
-      );
+    if (status >= 500) {
+      throw ServerException(status);
     }
 
-    return response;
+    if (status >= 400) {
+      throw ClientException(status);
+    }
+
+    throw BadResponseException('Unexpected MockAPI status: $status');
   }
+
+  // JSON PARSING
 
   dynamic _decode(http.Response response) {
     try {
@@ -64,8 +85,12 @@ class HttpSavedPlaceRepository implements SavedPlaceRepository {
       return SavedPlace.fromJson(value);
     } on TypeError {
       throw const BadResponseException('Invalid saved place fields');
+    } on FormatException {
+      throw const BadResponseException('Invalid saved place format');
     }
   }
+
+  // GET ALL
 
   @override
   Future<List<SavedPlace>> getAll() async {
@@ -80,12 +105,16 @@ class HttpSavedPlaceRepository implements SavedPlaceRepository {
     return data.map(_parsePlace).toList();
   }
 
+  // GET BY ID
+
   @override
   Future<SavedPlace> getById(String id) async {
     final response = await _send(() => _client.get(_url(id)));
 
     return _parsePlace(_decode(response));
   }
+
+  // CREATE
 
   @override
   Future<SavedPlace> create(SavedPlace place) async {
@@ -99,6 +128,8 @@ class HttpSavedPlaceRepository implements SavedPlaceRepository {
 
     return _parsePlace(_decode(response));
   }
+
+  // UPDATE
 
   @override
   Future<SavedPlace> update(SavedPlace place) async {
@@ -118,6 +149,8 @@ class HttpSavedPlaceRepository implements SavedPlaceRepository {
 
     return _parsePlace(_decode(response));
   }
+
+  // DELETE
 
   @override
   Future<void> deleteById(String id) async {

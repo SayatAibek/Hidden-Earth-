@@ -5,6 +5,7 @@ import '../../collection/models/saved_place.dart';
 import '../../collection/providers/collection_notifier.dart';
 import '../models/opentripmap_place.dart';
 import '../repositories/opentripmap_source.dart';
+import '../widgets/opentripmap_place_image.dart';
 
 class OpenTripMapDetailsScreen extends StatefulWidget {
   const OpenTripMapDetailsScreen({
@@ -34,6 +35,10 @@ class _OpenTripMapDetailsScreenState extends State<OpenTripMapDetailsScreen> {
     _details = widget.repository.getPlaceDetails(widget.place.xid);
   }
 
+  void _retry() {
+    setState(_loadDetails);
+  }
+
   Future<void> _savePlace(String? imageUrl) async {
     final notifier = context.read<CollectionNotifier>();
 
@@ -48,9 +53,7 @@ class _OpenTripMapDetailsScreenState extends State<OpenTripMapDetailsScreen> {
 
     final success = await notifier.savePlace(draft);
 
-    if (!mounted) {
-      return;
-    }
+    if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -63,44 +66,49 @@ class _OpenTripMapDetailsScreenState extends State<OpenTripMapDetailsScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.place.name)),
-      body: FutureBuilder<Map<String, dynamic>>(
-        future: _details,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+  String? _imageUrl(Map<String, dynamic> data) {
+    final preview = data['preview'];
 
-          if (snapshot.hasError) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Unable to load place details.'),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: () => setState(_loadDetails),
-                    child: const Text('Retry'),
-                  ),
-                  const SizedBox(height: 12),
-                  _saveButton(null),
-                ],
-              ),
-            );
-          }
+    final value = preview is Map
+        ? preview['source'] ?? data['image']
+        : data['image'];
 
-          final data = snapshot.data;
+    if (value is String && value.trim().isNotEmpty) {
+      return value.trim();
+    }
 
-          if (data == null) {
-            return const Center(child: Text('No information available.'));
-          }
+    return null;
+  }
 
-          return _detailsContent(data);
-        },
-      ),
+  String _description(Map<String, dynamic> data) {
+    final extracts = data['wikipedia_extracts'];
+    final info = data['info'];
+
+    final wiki = extracts is Map ? extracts['text'] : null;
+    final description = info is Map ? info['descr'] : null;
+
+    if (wiki is String && wiki.trim().isNotEmpty) {
+      return wiki;
+    }
+
+    if (description is String && description.trim().isNotEmpty) {
+      return description;
+    }
+
+    return 'No description available.';
+  }
+
+  Widget _placePhoto(Map<String, dynamic> data) {
+    return OpenTripMapPlaceImage(
+      xid: widget.place.xid,
+      source: widget.repository,
+      placeName: widget.place.name,
+      latitude: widget.place.latitude,
+      longitude: widget.place.longitude,
+      imageUrl: _imageUrl(data),
+      width: double.infinity,
+      height: 260,
+      radius: 20,
     );
   }
 
@@ -128,25 +136,18 @@ class _OpenTripMapDetailsScreenState extends State<OpenTripMapDetailsScreen> {
     );
   }
 
+  Widget _coordinates() {
+    final latitude = widget.place.latitude;
+    final longitude = widget.place.longitude;
+
+    if (latitude == null || longitude == null) {
+      return const SizedBox.shrink();
+    }
+
+    return Text('Coordinates: $latitude, $longitude');
+  }
+
   Widget _detailsContent(Map<String, dynamic> data) {
-    final preview = data['preview'];
-
-    final previewUrl = preview is Map ? preview['source'] : null;
-
-    final imageValue = previewUrl ?? data['image'];
-
-    final imageUrl = imageValue is String && imageValue.isNotEmpty
-        ? imageValue
-        : null;
-
-    final extracts = data['wikipedia_extracts'];
-    final info = data['info'];
-
-    final description =
-        (extracts is Map ? extracts['text'] as String? : null) ??
-        (info is Map ? info['descr'] as String? : null) ??
-        'No description available.';
-
     return SingleChildScrollView(
       child: Center(
         child: ConstrainedBox(
@@ -156,22 +157,7 @@ class _OpenTripMapDetailsScreenState extends State<OpenTripMapDetailsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 260,
-                    child: imageUrl != null
-                        ? Image.network(
-                            imageUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => const Center(
-                              child: Icon(Icons.landscape, size: 90),
-                            ),
-                          )
-                        : const Center(child: Icon(Icons.landscape, size: 90)),
-                  ),
-                ),
+                _placePhoto(data),
                 const SizedBox(height: 20),
                 Text(
                   widget.place.name,
@@ -180,23 +166,63 @@ class _OpenTripMapDetailsScreenState extends State<OpenTripMapDetailsScreen> {
                 const SizedBox(height: 12),
                 Chip(label: Text(widget.place.category)),
                 const SizedBox(height: 16),
-                Text(description),
+                Text(_description(data)),
                 const SizedBox(height: 20),
                 Text('OpenTripMap ID: ${widget.place.xid}'),
-                if (widget.place.latitude != null &&
-                    widget.place.longitude != null)
-                  Text(
-                    'Coordinates: '
-                    '${widget.place.latitude}, '
-                    '${widget.place.longitude}',
-                  ),
+                _coordinates(),
                 const SizedBox(height: 24),
-                _saveButton(imageUrl),
+                _saveButton(_imageUrl(data)),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _errorContent() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('Unable to load place details.'),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: _retry, child: const Text('Retry')),
+          const SizedBox(height: 12),
+          _saveButton(null),
+        ],
+      ),
+    );
+  }
+
+  Widget _body() {
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _details,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        if (snapshot.hasError) {
+          return _errorContent();
+        }
+
+        final data = snapshot.data;
+
+        if (data == null) {
+          return const Center(child: Text('No information available.'));
+        }
+
+        return _detailsContent(data);
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.place.name)),
+      body: _body(),
     );
   }
 }

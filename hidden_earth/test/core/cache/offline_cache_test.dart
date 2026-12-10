@@ -36,6 +36,7 @@ void main() {
 
       expect(places, isNotEmpty);
       expect(places.first.name, 'Salar de Uyuni');
+      expect(repository.lastResponseWasCached, isFalse);
     });
 
     test('returns cached places without internet', () async {
@@ -50,6 +51,9 @@ void main() {
 
       expect(places, isNotEmpty);
       expect(places.first.name, 'Salar de Uyuni');
+
+      expect(repository.lastResponseWasCached, isTrue);
+      expect(repository.lastCachedAt, isNotNull);
     });
 
     test('restores city coordinates offline', () async {
@@ -71,6 +75,23 @@ void main() {
       final details = await repository.getPlaceDetails('R1769713');
 
       expect(details['name'], 'Salar de Uyuni');
+    });
+
+    test('returns to online state after retry succeeds', () async {
+      await repository.getNearbyPlaces(latitude: -20.1338, longitude: -67.4891);
+
+      remote.failure = const NoConnectionException();
+
+      await repository.getNearbyPlaces(latitude: -20.1338, longitude: -67.4891);
+
+      expect(repository.lastResponseWasCached, isTrue);
+
+      remote.failure = null;
+
+      await repository.getNearbyPlaces(latitude: -20.1338, longitude: -67.4891);
+
+      expect(repository.lastResponseWasCached, isFalse);
+      expect(repository.lastCachedAt, isNull);
     });
 
     test('throws when nothing is cached', () async {

@@ -1,52 +1,82 @@
-
 # Hidden Earth — Team Agreement
 
-**Status:** Draft. Complete names and confirm roles with your partner before instructor approval.
+**Project:** Hidden Earth
+**Course:** Mobile Development
+**Team Size:** 2 Developers
 
-## Owners and reviewers
+## 1. Team Members
 
-| Area | Owner | Reviewer |
+| Team Member | Role | Main Responsibilities |
 |---|---|---|
-| `lib/features/explore/` + tests | Partner A (name pending) | Partner B |
-| `lib/features/collection/` + tests | Partner B (name pending) | Partner A |
-| `lib/features/account/` + tests | Partner B (name pending) | Partner A |
-| `lib/core/api/` | Partner A (name pending) | Partner B |
-| `lib/core/storage/` | Partner B (name pending) | Partner A |
-| Integration and remaining tests | Partner A (name pending) | Partner B |
-| Release, Android signing, documentation | Partner B (name pending) | Partner A |
+| Aibek Sayat | Partner A — Explore & API Developer | Explore, OpenTripMap API, search, integration and testing |
+| Merey | Partner B — Collection & Mobile Developer | My Places, CRUD, Profile, Settings, storage, Android release and documentation |
 
-## Workflow
+## 2. Responsibilities
 
-- One shared GitHub repository, one branch per task named `feature/<name>`.
-- A change reaches `main` only through a pull request approved by the other partner, with at least one useful review comment.
-- Each developer commits under their own Git name and email.
-- Neither contributor may have fewer than 35% of the commits (`git shortlog -sn`).
-- Use specific commit messages, for example: `Add offline catalogue cache` rather than `fix` or `final`.
-- Each feature must have its owner and matching tests.
-- Both partners learn the other person's design decisions.
+| Project Area                      | Owner       | Reviewer    |
+|-----------------------------------|-------------|-------------|
+| Explore feature and tests         | Aibek Sayat | Merey       |
+| OpenTripMap API integration       | Aibek Sayat | Merey       |
+| Search and Place Details          | Aibek Sayat | Merey       |
+| Core API architecture             | Aibek Sayat | Merey       |
+| Integration and API tests         | Aibek Sayat | Merey       |
+| My Places and CRUD                | Merey       | Aibek Sayat |
+| Login, Profile and Settings       | Merey       | Aibek Sayat |
+| Local and secure storage          | Merey       | Aibek Sayat |
+| Android release and documentation | Merey       | Aibek Sayat |
 
-## APIs
+Both developers participate in testing, debugging, integration and code review.
 
-- Catalogue: OpenTripMap, `https://api.opentripmap.com/0.1/` (API key required; test in Postman).
-- Collection: MockAPI.io `/savedPlaces`; actual HTTPS base URL: **PENDING**.
-- API evidence: add screenshots to `docs/` before starting Dart code.
+## 3. Development Workflow
 
-## Decisions (draft, confirm owner and alternatives)
+1. Use one shared GitHub repository.
+2. Work in separate feature branches.
+3. Write clear and meaningful commit messages.
+4. Create pull requests before merging into `main`.
+5. Review each other's code.
+6. Run Flutter tests before merging.
+7. Keep API keys and signing credentials private.
 
-| Decision | Owner | Rejected alternative |
-|---|---|---|
-| OpenTripMap for geographic catalogue | Partner A | Hardcoded attractions only |
-| MockAPI.io for persisted collection CRUD | Partner B | Writing our own backend |
-| Feature-first folders plus state/data/UI layers | Partner A | All widgets in one `main.dart` |
-| HTTP and Fake implementations behind repositories | Partner A | Calling HTTP directly from screens |
-| Secure storage for authentication token | Partner B | Plain shared preferences token |
-| File cache for offline catalogue | Partner A | No offline catalogue |
-| Shared preferences for theme and default filter | Partner B | Losing settings on restart |
-| Camera photo on profile with permissions | Partner B | Camera permission at app launch |
+## 4. Contribution Rules
 
-## Contribution evidence and approvals
+Both developers must use their own Git identities.
 
-- `git shortlog -sn` output: **ADD ON DEFENCE DAY**.
-- Instructor approval of `PROPOSAL.md`: **PENDING**.
-- Written approval for one Final Project to count for Lab 2: **PENDING CONFIRMATION**.
-- Both partners confirm agreement: **PENDING**.
+If required by the course, each member must contribute at least 35% of the commits.
+
+Contribution evidence will be checked using:
+
+`git shortlog -sn --all`
+
+Actual percentages will be recorded after the final commits.
+
+## 5. Architecture Decisions
+
+Our team selected:
+
+- Flutter and Dart for mobile development.
+- Feature-first project architecture.
+- Provider and ChangeNotifier for state management.
+- Repository pattern for API communication.
+- OpenTripMap for geographical information.
+- MockAPI for saved places and CRUD operations.
+- Fake repositories for offline demonstrations.
+- Secure storage for login sessions.
+- Shared preferences for settings.
+- Local cache for offline data.
+- Camera and Gallery for profile photos.
+- Local images for featured destinations.
+- Signed APKs for Android releases.
+
+Detailed decisions are documented in `hidden_earth/docs/decisions.md`.
+
+## 6. Final Verification
+
+- [ ] Both developers confirm responsibilities.
+- [ ] Instructor approval verified.
+- [ ] All Flutter tests pass.
+- [ ] Both developers review the final code.
+- [ ] GitHub contribution percentages verified.
+- [ ] Android release files checked.
+- [ ] Documentation and screenshots completed.
+
+**Team Agreement Status:** Pending final confirmation.

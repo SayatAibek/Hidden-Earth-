@@ -3,9 +3,56 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hidden_earth/core/api/api_exception.dart';
 import 'package:hidden_earth/features/explore/providers/opentripmap_explore_notifier.dart';
 import 'package:hidden_earth/features/explore/repositories/fake_opentripmap_repository.dart';
+import 'package:hidden_earth/features/explore/repositories/cached_opentripmap_source.dart';
+import 'package:hidden_earth/core/cache/offline_cache_store.dart';
+
+class MemoryCacheForNotifierTest implements OfflineCacheStore {
+  final Map<String, String> values = {};
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    values[key] = value;
+  }
+}
 
 void main() {
   group('OpenTripMapExploreNotifier', () {
+    test(
+      'shows stale status for cached results and clears it after retry',
+      () async {
+        final remote = FakeOpenTripMapRepository();
+
+        final source = CachedOpenTripMapSource(
+          remote,
+          MemoryCacheForNotifierTest(),
+        );
+
+        final notifier = OpenTripMapExploreNotifier(source);
+
+        await notifier.search('');
+        expect(notifier.isStale, isFalse);
+
+        remote.failure = const NoConnectionException();
+
+        await notifier.retry();
+
+        expect(notifier.isStale, isTrue);
+        expect(notifier.cacheSavedAt, isNotNull);
+        expect(notifier.places, isNotEmpty);
+
+        remote.failure = null;
+
+        await notifier.retry();
+
+        expect(notifier.isStale, isFalse);
+
+        notifier.dispose();
+      },
+    );
+
     test('loads places successfully', () async {
       final notifier = OpenTripMapExploreNotifier(FakeOpenTripMapRepository());
 
@@ -70,6 +117,7 @@ void main() {
       await notifier.selectRegion(ExploreRegion.cappadocia);
 
       expect(notifier.region, ExploreRegion.cappadocia);
+
       expect(notifier.places.map((p) => p.name), contains('Love Valley'));
 
       notifier.dispose();

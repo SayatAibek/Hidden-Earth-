@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/saved_place.dart';
+import '../widgets/saved_place_region_image.dart';
 import '../providers/collection_notifier.dart';
 import 'edit_saved_place_screen.dart';
 import 'saved_place_live_details_screen.dart';
@@ -100,6 +101,44 @@ class MyPlacesScreen extends StatelessWidget {
       return _emptyState(notifier);
     }
 
+    if (notifier.error != null) {
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Material(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    const Icon(Icons.wifi_off_outlined),
+                    const SizedBox(width: 12),
+
+                    Expanded(
+                      child: Text(
+                        'Could not refresh saved places. '
+                        'Showing the last loaded items. '
+                        '${notifier.error}',
+                      ),
+                    ),
+
+                    TextButton(
+                      onPressed: notifier.isLoading ? null : notifier.load,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          Expanded(child: _responsivePlaces(context, notifier)),
+        ],
+      );
+    }
+
     return _responsivePlaces(context, notifier);
   }
 
@@ -110,11 +149,14 @@ class MyPlacesScreen extends StatelessWidget {
         children: [
           const Icon(Icons.error_outline, size: 54),
           const SizedBox(height: 12),
+
           Text(
             notifier.error ?? 'Something went wrong',
             textAlign: TextAlign.center,
           ),
+
           const SizedBox(height: 12),
+
           FilledButton(onPressed: notifier.load, child: const Text('Retry')),
         ],
       ),
@@ -128,13 +170,18 @@ class MyPlacesScreen extends StatelessWidget {
         children: [
           const Icon(Icons.bookmark_border, size: 70),
           const SizedBox(height: 16),
+
           const Text('No saved places yet', style: TextStyle(fontSize: 20)),
+
           const SizedBox(height: 8),
+
           const Text(
             'Explore the world and save your favorites!',
             textAlign: TextAlign.center,
           ),
+
           const SizedBox(height: 16),
+
           OutlinedButton.icon(
             onPressed: notifier.load,
             icon: const Icon(Icons.refresh),
@@ -145,7 +192,6 @@ class MyPlacesScreen extends StatelessWidget {
     );
   }
 
-  // F6: change the layout at 600 px.
   Widget _responsivePlaces(BuildContext context, CollectionNotifier notifier) {
     return Center(
       child: ConstrainedBox(
@@ -201,7 +247,9 @@ class MyPlacesScreen extends StatelessWidget {
           children: [
             _image(place),
             const SizedBox(width: 12),
+
             Expanded(child: _placeInformation(context, place)),
+
             Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -232,11 +280,14 @@ class MyPlacesScreen extends StatelessWidget {
                 children: [
                   _image(place),
                   const SizedBox(width: 12),
+
                   Expanded(child: _placeInformation(context, place)),
                 ],
               ),
             ),
+
             const Divider(),
+
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
@@ -262,7 +313,9 @@ class MyPlacesScreen extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.titleMedium,
         ),
+
         const SizedBox(height: 4),
+
         Text(
           place.country.isEmpty
               ? place.category
@@ -271,8 +324,11 @@ class MyPlacesScreen extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.bodySmall,
         ),
+
         const SizedBox(height: 6),
+
         Chip(label: Text(place.status), visualDensity: VisualDensity.compact),
+
         if (place.budget > 0)
           Text(
             'Budget: ${place.budget.toStringAsFixed(0)}',
@@ -315,23 +371,11 @@ class MyPlacesScreen extends StatelessWidget {
   }
 
   Widget _image(SavedPlace place) {
-    final url = place.imageUrl.trim();
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: SizedBox(
-        width: 76,
-        height: 96,
-        child: url.isEmpty
-            ? _placeholder()
-            : Image.network(
-                url,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return _placeholder();
-                },
-              ),
-      ),
+    return SavedPlaceRegionImage(
+      place: place,
+      placeholder: _placeholder(),
+      width: 76,
+      height: 96,
     );
   }
 
