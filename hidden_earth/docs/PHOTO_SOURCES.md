@@ -7,14 +7,14 @@ and does not necessarily depict the exact attraction in a card.
 
 | Region | Local file | Source | Licence |
 |---|---|---|---|
-| Salar de Uyuni | `assets/places/uyuni.jpg` | TO ADD | TO VERIFY |
-| Cappadocia | `assets/places/cappadocia.jpg` | TO ADD | TO VERIFY |
-| Antelope Canyon | `assets/places/antelope.jpg` | TO ADD | TO VERIFY |
-| Almaty | `assets/places/almaty.jpg` | TO ADD | TO VERIFY |
-| Kyoto | `assets/places/kyoto.jpg` | TO ADD | TO VERIFY |
-| Reykjavik | `assets/places/reykjavik.jpg` | TO ADD | TO VERIFY |
-| Paris | `assets/places/paris.jpg` | TO ADD | TO VERIFY |
-| Rome | `assets/places/rome.jpg` | TO ADD | TO VERIFY |
+| Salar de Uyuni | `assets/places/uyuni.jpg` | Original photo by Merey | Merey. All rights reserved |
+| Cappadocia | `assets/places/cappadocia.jpg` | Original photo by Merey | Merey. All rights reserved |
+| Antelope Canyon | `assets/places/antelope.jpg` | Original photo by Merey | Merey. All rights reserved |
+| Almaty | `assets/places/almaty.jpg` | Original photo by Merey | Merey. All rights reserved |
+| Kyoto | `assets/places/kyoto.jpg` | Original photo by Merey | Merey. All rights reserved |
+| Reykjavik | `assets/places/reykjavik.jpg` | Original photo by Merey | Merey. All rights reserved |
+| Paris | `assets/places/paris.jpg` | Original photo by Merey | Merey. All rights reserved |
+| Rome | `assets/places/rome.jpg` | Original photo by Merey | Merey. All rights reserved |
 
 ## Attribution Policy
 
