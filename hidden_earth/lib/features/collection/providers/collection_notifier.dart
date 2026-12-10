@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import '../models/saved_place.dart';
 import '../repositories/saved_place_repository.dart';
 
+import '../../../core/api/api_error_message.dart';
+
 class CollectionNotifier extends ChangeNotifier {
   CollectionNotifier(this._repository);
 
@@ -28,7 +30,7 @@ class CollectionNotifier extends ChangeNotifier {
   }
 
   String _message(Object error) {
-    return error.toString();
+    return apiErrorMessage(error);
   }
 
   Future<void> load() async {

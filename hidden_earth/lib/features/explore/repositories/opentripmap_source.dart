@@ -14,3 +14,9 @@ abstract interface class OpenTripMapSource {
 
   Future<Map<String, dynamic>> getPlaceDetails(String xid);
 }
+
+/// Optional metadata exposed by sources with an offline fallback.
+abstract interface class CacheAwareOpenTripMapSource {
+  bool get lastResponseWasCached;
+  DateTime? get lastCachedAt;
+}

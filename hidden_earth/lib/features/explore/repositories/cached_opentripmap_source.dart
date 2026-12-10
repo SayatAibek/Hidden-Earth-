@@ -1,19 +1,27 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:http/http.dart' as http;
-
 import '../../../core/api/api_exception.dart';
 import '../../../core/cache/offline_cache_store.dart';
 import '../models/opentripmap_location.dart';
 import '../models/opentripmap_place.dart';
 import 'opentripmap_source.dart';
 
-class CachedOpenTripMapSource implements OpenTripMapSource {
+class CachedOpenTripMapSource
+    implements OpenTripMapSource, CacheAwareOpenTripMapSource {
   CachedOpenTripMapSource(this._remote, this._cache);
 
   final OpenTripMapSource _remote;
   final OfflineCacheStore _cache;
+
+  bool _lastResponseWasCached = false;
+  DateTime? _lastCachedAt;
+
+  @override
+  bool get lastResponseWasCached => _lastResponseWasCached;
+
+  @override
+  DateTime? get lastCachedAt => _lastCachedAt;
 
   Future<T> _loadWithCache<T>({
     required String key,
@@ -21,11 +29,23 @@ class CachedOpenTripMapSource implements OpenTripMapSource {
     required Object? Function(T value) encode,
     required T Function(Object? value) decode,
   }) async {
+    // The status always describes the most recently completed call.
+    _lastResponseWasCached = false;
+    _lastCachedAt = null;
+
     try {
       final result = await fetch();
 
       try {
-        await _cache.write(key, jsonEncode(encode(result)));
+        final savedAt = DateTime.now().toUtc();
+
+        await _cache.write(
+          key,
+          jsonEncode({
+            'cachedAt': savedAt.toIso8601String(),
+            'data': encode(result),
+          }),
+        );
       } catch (_) {
         // The online response is still usable
         // even if the local cache cannot be written.
@@ -34,9 +54,7 @@ class CachedOpenTripMapSource implements OpenTripMapSource {
       return result;
     } catch (error) {
       final isConnectionError =
-          error is NoConnectionException ||
-          error is http.ClientException ||
-          error is TimeoutException;
+          error is NoConnectionException || error is TimeoutException;
 
       if (!isConnectionError) {
         rethrow;
@@ -52,7 +70,26 @@ class CachedOpenTripMapSource implements OpenTripMapSource {
 
       if (saved != null) {
         try {
-          return decode(jsonDecode(saved));
+          final json = jsonDecode(saved);
+
+          // Supports timestamped and older raw caches.
+          if (json is Map &&
+              json.containsKey('cachedAt') &&
+              json.containsKey('data')) {
+            final restored = decode(json['data']);
+
+            _lastResponseWasCached = true;
+            _lastCachedAt = DateTime.tryParse('${json['cachedAt']}');
+
+            return restored;
+          }
+
+          final restored = decode(json);
+
+          _lastResponseWasCached = true;
+          _lastCachedAt = null;
+
+          return restored;
         } catch (_) {
           // Invalid cache must not replace valid data.
         }

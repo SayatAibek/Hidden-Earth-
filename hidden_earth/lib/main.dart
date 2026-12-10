@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/api/api_client.dart';
+import 'core/api/http_client_factory.dart';
 import 'core/api/unauthorized_handling_client.dart';
 import 'core/cache/offline_cache_store_factory.dart';
 import 'core/env.dart';
@@ -31,66 +31,78 @@ import 'features/explore/repositories/opentripmap_repository.dart';
 import 'features/explore/repositories/opentripmap_source.dart';
 import 'features/explore/screens/opentripmap_explore_screen.dart';
 
+// =====================================================
+// APPLICATION ENTRY POINT
+// =====================================================
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 1. Load saved settings before displaying the app.
+  // 1. Load saved theme settings.
   final themeNotifier = ThemeSettingsNotifier(
     SharedPrefsThemeSettingsRepository(SharedPreferencesAsync()),
   );
 
   await themeNotifier.load();
 
-  // 2. Create demo authentication.
+  // 2. Initialize demo authentication.
   final authRepository = DemoAuthRepository(
     SecureSessionStore(FlutterSecureStorage()),
   );
 
   final authNotifier = AuthNotifier(authRepository);
 
-  // Restore the saved login session.
+  // Restore the previously saved login session.
   await authNotifier.restore();
 
-  // 3. OpenTripMap: real or fake repository.
+  // =====================================================
+  // OPENTRIPMAP REPOSITORY
+  // =====================================================
+
   final OpenTripMapSource exploreRepository;
 
   if (Env.useFakes) {
     exploreRepository = FakeOpenTripMapRepository();
   } else {
     final apiClient = ApiClient(
-      http.Client(),
+      createHttpClient(),
       host: Env.host,
       secureStore: FlutterSecureStore(FlutterSecureStorage()),
     );
 
+    // F9: Offline caching for OpenTripMap.
     exploreRepository = CachedOpenTripMapSource(
       OpenTripMapRepository(apiClient, apiKey: Env.openTripMapApiKey),
       createOfflineCacheStore(),
     );
   }
 
-  // 4. MockAPI: real or fake repository.
-  //
-  // HTTP 401 from MockAPI expires the demo session.
-  // OpenTripMap requests do not trigger demo logout.
+  // =====================================================
+  // MOCKAPI COLLECTION REPOSITORY
+  // =====================================================
+
   final SavedPlaceRepository collectionRepository;
 
   if (Env.useFakes) {
     collectionRepository = FakeSavedPlaceRepository();
   } else {
+    // F10: HTTP 401 expires the demo session.
     final collectionClient = UnauthorizedHandlingClient(
-      http.Client(),
+      createHttpClient(),
       onUnauthorized: authNotifier.expireSession,
     );
 
     collectionRepository = HttpSavedPlaceRepository(collectionClient);
   }
 
-  // 5. Start the application with providers.
+  // =====================================================
+  // DEPENDENCY INJECTION
+  // =====================================================
+
   runApp(
     MultiProvider(
       providers: [
-        // Theme and default destination.
+        // Theme settings.
         ChangeNotifierProvider<ThemeSettingsNotifier>.value(
           value: themeNotifier,
         ),
@@ -98,7 +110,7 @@ Future<void> main() async {
         // Authentication.
         ChangeNotifierProvider<AuthNotifier>.value(value: authNotifier),
 
-        // OpenTripMap data source.
+        // OpenTripMap repository.
         Provider<OpenTripMapSource>.value(value: exploreRepository),
 
         // Explore state.
@@ -120,11 +132,10 @@ Future<void> main() async {
           },
         ),
 
-        // MockAPI data source.
+        // Saved places repository.
         Provider<SavedPlaceRepository>.value(value: collectionRepository),
 
-        // My Places state.
-        // Data loads only after successful authentication.
+        // Saved places state.
         ChangeNotifierProvider<CollectionNotifier>(
           create: (_) => CollectionNotifier(collectionRepository),
         ),
@@ -169,10 +180,10 @@ class HiddenEarthApp extends StatelessWidget {
         ),
       ),
 
-      // Saved theme preference.
+      // Persistent theme selection.
       themeMode: themeSettings.themeMode,
 
-      // Show a helpful error if the API key is missing.
+      // Missing API key protection.
       home: !Env.useFakes && Env.openTripMapApiKey.isEmpty
           ? const Scaffold(
               body: Center(
@@ -200,17 +211,17 @@ class AuthGate extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthNotifier>();
 
-    // Wait for session restoration.
+    // Waiting for session restoration.
     if (!auth.initialized) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    // Not signed in -> Login.
+    // Not authenticated: show Login.
     if (!auth.isSignedIn) {
       return const LoginScreen();
     }
 
-    // Signed in -> Hidden Earth.
+    // Authenticated: show main application.
     return const HiddenEarthHome();
   }
 }
@@ -233,7 +244,7 @@ class _HiddenEarthHomeState extends State<HiddenEarthHome> {
   void initState() {
     super.initState();
 
-    // Load saved places only after the user signs in.
+    // Load My Places after successful login.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
 
@@ -247,7 +258,7 @@ class _HiddenEarthHomeState extends State<HiddenEarthHome> {
       body: IndexedStack(
         index: _selectedIndex,
         children: [
-          // Explore screen.
+          // Explore.
           const OpenTripMapExploreScreen(),
 
           // Saved places.
@@ -285,7 +296,6 @@ class _HiddenEarthHomeState extends State<HiddenEarthHome> {
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
             label: 'Profile',
           ),
         ],

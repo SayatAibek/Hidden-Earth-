@@ -17,20 +17,18 @@ class _AboutScreenState extends State<AboutScreen> {
   @override
   void initState() {
     super.initState();
+
     _packageInfo = PackageInfo.fromPlatform();
   }
 
   String get _buildMode {
     if (kReleaseMode) return 'Release';
     if (kProfileMode) return 'Profile';
+
     return 'Debug';
   }
 
-  Widget _informationTile({
-    required IconData icon,
-    required String title,
-    required String value,
-  }) {
+  Widget _tile(IconData icon, String title, String value) {
     return ListTile(
       leading: Icon(icon),
       title: Text(title),
@@ -38,43 +36,63 @@ class _AboutScreenState extends State<AboutScreen> {
     );
   }
 
-  Widget _versionSection() {
+  Widget _version() {
     return FutureBuilder<PackageInfo>(
       future: _packageInfo,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const ListTile(
-            leading: Icon(Icons.info_outline),
-            title: Text('Version'),
-            subtitle: Text('Loading...'),
-          );
+          return _tile(Icons.info_outline, 'Version', 'Loading...');
         }
 
-        if (snapshot.hasError || !snapshot.hasData) {
-          return const ListTile(
-            leading: Icon(Icons.error_outline),
-            title: Text('Version'),
-            subtitle: Text('Unable to load version'),
-          );
-        }
+        final info = snapshot.data;
 
-        final info = snapshot.data!;
+        if (snapshot.hasError || info == null) {
+          return _tile(Icons.error_outline, 'Version', 'Unavailable');
+        }
 
         return Column(
           children: [
-            _informationTile(
-              icon: Icons.verified_outlined,
-              title: 'App Version',
-              value: '${info.version}+${info.buildNumber}',
+            _tile(
+              Icons.verified_outlined,
+              'App Version',
+              '${info.version}+${info.buildNumber}',
             ),
-            _informationTile(
-              icon: Icons.android,
-              title: 'Package ID',
-              value: info.packageName,
-            ),
+            _tile(Icons.android, 'Package ID', info.packageName),
           ],
         );
       },
+    );
+  }
+
+  Widget _details() {
+    return Card(
+      child: Column(
+        children: [
+          _version(),
+          const Divider(height: 1),
+          _tile(Icons.build_outlined, 'Build Mode', _buildMode),
+          _tile(Icons.settings_outlined, 'Environment', Env.name),
+          _tile(
+            Icons.storage_outlined,
+            'Data Mode',
+            Env.useFakes ? 'Fake Repositories' : 'Real API',
+          ),
+          _tile(Icons.cloud_outlined, 'API Host', Env.host),
+        ],
+      ),
+    );
+  }
+
+  Widget _licenses(BuildContext context) {
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.description_outlined),
+        title: const Text('Open Source Licenses'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () {
+          showLicensePage(context: context, applicationName: 'Hidden Earth');
+        },
+      ),
     );
   }
 
@@ -93,9 +111,8 @@ class _AboutScreenState extends State<AboutScreen> {
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              const SizedBox(height: 16),
-              Icon(Icons.public, size: 75, color: colors.primary),
-              const SizedBox(height: 16),
+              Icon(Icons.public, size: 72, color: colors.primary),
+              const SizedBox(height: 12),
               Text(
                 'Hidden Earth',
                 textAlign: TextAlign.center,
@@ -106,60 +123,12 @@ class _AboutScreenState extends State<AboutScreen> {
                 'Discover hidden places around the world.',
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 24),
-
-              Card(
-                child: Column(
-                  children: [
-                    _versionSection(),
-                    const Divider(height: 1),
-                    _informationTile(
-                      icon: Icons.build_outlined,
-                      title: 'Build Mode',
-                      value: _buildMode,
-                    ),
-                    _informationTile(
-                      icon: Icons.settings_outlined,
-                      title: 'Environment',
-                      value: Env.name,
-                    ),
-                    _informationTile(
-                      icon: Icons.storage_outlined,
-                      title: 'Data Mode',
-                      value: Env.useFakes ? 'Fake Repositories' : 'Real API',
-                    ),
-                    _informationTile(
-                      icon: Icons.cloud_outlined,
-                      title: 'API Host',
-                      value: Env.host,
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.description_outlined),
-                  title: const Text('Open Source Licenses'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    showLicensePage(
-                      context: context,
-                      applicationName: 'Hidden Earth',
-                    );
-                  },
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              Text(
-                'Made with Flutter',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
+              const SizedBox(height: 22),
+              _details(),
+              const SizedBox(height: 12),
+              _licenses(context),
+              const SizedBox(height: 20),
+              const Text('Made with Flutter', textAlign: TextAlign.center),
             ],
           ),
         ),

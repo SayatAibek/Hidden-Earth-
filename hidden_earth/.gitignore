@@ -49,3 +49,12 @@ app.*.map.json
 
 # Private local API configuration
 /local_config.json
+
+# Android signing
+/android/key.properties
+*.jks
+*.keystore
+
+# Release files and debug symbols
+/release_symbols/
+/releases/
