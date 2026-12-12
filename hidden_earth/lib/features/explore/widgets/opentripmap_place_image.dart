@@ -2,197 +2,292 @@ import 'package:flutter/material.dart';
 
 import '../repositories/opentripmap_source.dart';
 
-class OpenTripMapPlaceImage extends StatelessWidget {
+class OpenTripMapPlaceImage extends StatefulWidget {
   const OpenTripMapPlaceImage({
     super.key,
     required this.xid,
-    required this.source,
-    this.regionKey = '',
-    this.placeName = '',
+    this.source,
+    this.regionKey,
+    this.placeName,
     this.latitude,
     this.longitude,
     this.imageUrl,
-    this.width = 96,
-    this.height = 96,
-    this.radius = 12,
+    this.width,
+    this.height,
+    this.radius = 16,
+    this.fit = BoxFit.cover,
   });
 
   final String xid;
-  final OpenTripMapSource source;
-  final String regionKey;
-  final String placeName;
+  final OpenTripMapSource? source;
+  final String? regionKey;
+  final String? placeName;
   final double? latitude;
   final double? longitude;
   final String? imageUrl;
-  final double width;
-  final double height;
+  final double? width;
+  final double? height;
   final double radius;
+  final BoxFit fit;
 
-  static const _photos = <String, String>{
-    'uyuni': 'assets/places/uyuni.jpg',
-    'cappadocia': 'assets/places/cappadocia.jpg',
-    'antelope': 'assets/places/antelope.jpg',
-    'almaty': 'assets/places/almaty.jpg',
-    'kyoto': 'assets/places/kyoto.jpg',
-    'reykjavik': 'assets/places/reykjavik.jpg',
-    'paris': 'assets/places/paris.jpg',
-    'rome': 'assets/places/rome.jpg',
-  };
+  @override
+  State<OpenTripMapPlaceImage> createState() => _OpenTripMapPlaceImageState();
+}
 
-  String? _fromText(String value) {
-    final text = value.toLowerCase();
+class _OpenTripMapPlaceImageState extends State<OpenTripMapPlaceImage> {
+  late Future<String?> _imageFuture;
 
-    if (text.contains('uyuni') || text.contains('salar')) {
-      return 'uyuni';
-    }
-    if (text.contains('cappadocia') ||
-        text.contains('goreme') ||
-        text.contains('göreme')) {
-      return 'cappadocia';
-    }
-    if (text.contains('antelope')) return 'antelope';
-    if (text.contains('almaty')) return 'almaty';
-    if (text.contains('kyoto')) return 'kyoto';
+  @override
+  void initState() {
+    super.initState();
 
-    if (text.contains('reykjavik') || text.contains('reykjavík')) {
-      return 'reykjavik';
-    }
-    if (text.contains('paris')) return 'paris';
-    if (text.contains('rome') || text.contains('roma')) {
-      return 'rome';
-    }
-
-    return null;
+    _imageFuture = _loadImage();
   }
 
-  String? _fromCoordinates() {
-    final lat = latitude;
-    final lon = longitude;
+  @override
+  void didUpdateWidget(covariant OpenTripMapPlaceImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
 
-    if (lat == null || lon == null) return null;
-
-    if (lat >= -21 && lat <= -19.3 && lon >= -68.5 && lon <= -66.5) {
-      return 'uyuni';
+    if (oldWidget.xid != widget.xid ||
+        oldWidget.imageUrl != widget.imageUrl ||
+        oldWidget.source != widget.source) {
+      _imageFuture = _loadImage();
     }
-    if (lat >= 37.8 && lat <= 39.4 && lon >= 33.8 && lon <= 35.8) {
-      return 'cappadocia';
-    }
-    if (lat >= 36.2 && lat <= 37.5 && lon >= -112.5 && lon <= -110.7) {
-      return 'antelope';
-    }
-    if (lat >= 42.7 && lat <= 43.7 && lon >= 76 && lon <= 78) {
-      return 'almaty';
-    }
-    if (lat >= 34.4 && lat <= 35.6 && lon >= 135.2 && lon <= 136.4) {
-      return 'kyoto';
-    }
-    if (lat >= 63.8 && lat <= 64.6 && lon >= -22.5 && lon <= -21) {
-      return 'reykjavik';
-    }
-    if (lat >= 48.55 && lat <= 49.15 && lon >= 1.9 && lon <= 2.9) {
-      return 'paris';
-    }
-    if (lat >= 41.6 && lat <= 42.2 && lon >= 12 && lon <= 13) {
-      return 'rome';
-    }
-
-    return null;
   }
 
-  String? _region() {
-    return _fromText(regionKey) ?? _fromText(placeName) ?? _fromCoordinates();
-  }
+  // ---------------- LOAD IMAGE ----------------
 
-  String? _validUrl() {
-    final url = imageUrl?.trim();
+  Future<String?> _loadImage() async {
+    final existingImage = widget.imageUrl?.trim();
 
-    if (url == null || url.isEmpty) return null;
+    if (existingImage != null &&
+        existingImage.isNotEmpty &&
+        _isValidUrl(existingImage)) {
+      return existingImage;
+    }
 
-    final uri = Uri.tryParse(url);
+    final source = widget.source;
 
-    if (uri == null || !uri.hasAuthority) return null;
-
-    if (uri.scheme != 'https' && uri.scheme != 'http') {
+    if (source == null || widget.xid.trim().isEmpty) {
       return null;
     }
 
-    return url;
+    try {
+      final details = await source.getPlaceDetails(widget.xid);
+
+      // OpenTripMap preview image
+      final preview = details['preview'];
+
+      if (preview is Map) {
+        final previewSource = preview['source'];
+
+        if (previewSource is String &&
+            previewSource.trim().isNotEmpty &&
+            _isValidUrl(previewSource.trim())) {
+          return previewSource.trim();
+        }
+      }
+
+      // OpenTripMap original image
+      final image = details['image'];
+
+      if (image is String &&
+          image.trim().isNotEmpty &&
+          _isValidUrl(image.trim())) {
+        return image.trim();
+      }
+
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 
-  Widget _placeholder(BuildContext context) {
+  // ---------------- URL VALIDATION ----------------
+
+  bool _isValidUrl(String value) {
+    final uri = Uri.tryParse(value);
+
+    if (uri == null) {
+      return false;
+    }
+
+    return (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.host.isNotEmpty;
+  }
+
+  // ---------------- LOCAL IMAGE ----------------
+
+  String? _getLocalImage() {
+    final region = widget.regionKey?.toLowerCase().trim() ?? '';
+
+    final place = widget.placeName?.toLowerCase().trim() ?? '';
+
+    final text = '$region $place';
+
+    if (text.contains('almaty') || text.contains('алматы')) {
+      return 'assets/places/almaty.jpg';
+    }
+
+    if (text.contains('uyuni') || text.contains('bolivia')) {
+      return 'assets/places/uyuni.jpg';
+    }
+
+    if (text.contains('cappadocia') || text.contains('kapadokya')) {
+      return 'assets/places/cappadocia.jpg';
+    }
+
+    if (text.contains('antelope')) {
+      return 'assets/places/antelope.jpg';
+    }
+
+    if (text.contains('kyoto')) {
+      return 'assets/places/kyoto.jpg';
+    }
+
+    if (text.contains('reykjavik') || text.contains('iceland')) {
+      return 'assets/places/reykjavik.jpg';
+    }
+
+    if (text.contains('paris')) {
+      return 'assets/places/paris.jpg';
+    }
+
+    if (text.contains('rome') || text.contains('roma')) {
+      return 'assets/places/rome.jpg';
+    }
+
+    return null;
+  }
+
+  // ---------------- PLACEHOLDER ----------------
+
+  Widget _placeholder() {
     final colors = Theme.of(context).colorScheme;
 
-    return ColoredBox(
+    return Container(
+      width: widget.width,
+      height: widget.height,
+
       color: colors.primaryContainer,
-      child: Center(
-        child: Icon(
-          Icons.landscape_outlined,
-          size: 38,
-          color: colors.onPrimaryContainer,
+
+      alignment: Alignment.center,
+
+      child: Icon(Icons.landscape_outlined, size: 46, color: colors.primary),
+    );
+  }
+
+  // ---------------- FALLBACK IMAGE ----------------
+
+  Widget _fallbackImage() {
+    final localImage = _getLocalImage();
+
+    if (localImage == null) {
+      return _placeholder();
+    }
+
+    return Image.asset(
+      localImage,
+
+      width: widget.width,
+      height: widget.height,
+
+      fit: widget.fit,
+
+      semanticLabel: widget.placeName,
+
+      errorBuilder: (context, error, stackTrace) {
+        return _placeholder();
+      },
+    );
+  }
+
+  // ---------------- LOADING ----------------
+
+  Widget _loading() {
+    final colors = Theme.of(context).colorScheme;
+
+    return Container(
+      width: widget.width,
+      height: widget.height,
+
+      color: colors.primaryContainer,
+
+      alignment: Alignment.center,
+
+      child: SizedBox(
+        width: 25,
+        height: 25,
+
+        child: CircularProgressIndicator(
+          strokeWidth: 2.5,
+          color: colors.primary,
         ),
       ),
     );
   }
 
-  Widget _regionPhoto(BuildContext context, String path) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Image.asset(
-          path,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) {
-            return _placeholder(context);
-          },
-        ),
-        Positioned(
-          bottom: 3,
-          right: 3,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Colors.black87,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              child: Text(
-                'Region photo',
-                style: TextStyle(color: Colors.white, fontSize: 9),
-              ),
-            ),
-          ),
-        ),
-      ],
+  // ---------------- NETWORK IMAGE ----------------
+
+  Widget _networkImage(String url) {
+    return Image.network(
+      url,
+
+      width: widget.width,
+      height: widget.height,
+
+      fit: widget.fit,
+
+      semanticLabel: widget.placeName,
+
+      filterQuality: FilterQuality.medium,
+
+      loadingBuilder: (context, child, loadingProgress) {
+        if (loadingProgress == null) {
+          return child;
+        }
+
+        return _loading();
+      },
+
+      errorBuilder: (context, error, stackTrace) {
+        return _fallbackImage();
+      },
     );
   }
 
-  Widget _fallback(BuildContext context) {
-    final region = _region();
-    final path = region == null ? null : _photos[region];
-
-    if (path == null) return _placeholder(context);
-
-    return _regionPhoto(context, path);
-  }
+  // ---------------- BUILD ----------------
 
   @override
   Widget build(BuildContext context) {
-    final url = _validUrl();
-
     return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
+      borderRadius: BorderRadius.circular(widget.radius),
+
       child: SizedBox(
-        width: width,
-        height: height,
-        child: url == null
-            ? _fallback(context)
-            : Image.network(
-                url,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return _fallback(context);
-                },
-              ),
+        width: widget.width,
+        height: widget.height,
+
+        child: FutureBuilder<String?>(
+          future: _imageFuture,
+
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return _loading();
+            }
+
+            if (snapshot.hasError) {
+              return _fallbackImage();
+            }
+
+            final imageUrl = snapshot.data;
+
+            if (imageUrl == null || imageUrl.trim().isEmpty) {
+              return _fallbackImage();
+            }
+
+            return _networkImage(imageUrl);
+          },
+        ),
       ),
     );
   }

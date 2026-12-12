@@ -10,6 +10,7 @@ import '../widgets/debounced_destination_search.dart';
 import '../widgets/opentripmap_place_image.dart';
 import 'opentripmap_details_screen.dart';
 
+/// New editorial-style Explore UI. Repository and API behavior are unchanged.
 class OpenTripMapExploreScreen extends StatefulWidget {
   const OpenTripMapExploreScreen({super.key});
 
@@ -24,10 +25,8 @@ class _OpenTripMapExploreScreenState extends State<OpenTripMapExploreScreen> {
   @override
   void initState() {
     super.initState();
-
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-
       context.read<OpenTripMapExploreNotifier>().search('');
     });
   }
@@ -42,10 +41,7 @@ class _OpenTripMapExploreScreenState extends State<OpenTripMapExploreScreen> {
     OpenTripMapExploreNotifier notifier,
     ExploreRegion region,
   ) {
-    setState(() {
-      _searchResetVersion++;
-    });
-
+    setState(() => _searchResetVersion++);
     notifier.selectRegion(region);
   }
 
@@ -57,11 +53,18 @@ class _OpenTripMapExploreScreenState extends State<OpenTripMapExploreScreen> {
   @override
   Widget build(BuildContext context) {
     final notifier = context.watch<OpenTripMapExploreNotifier>();
+    final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Hidden Earth'),
-        centerTitle: true,
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.terrain, color: colors.primary, size: 25),
+            const SizedBox(width: 9),
+            const Text('Hidden Earth'),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'About Hidden Earth',
@@ -72,14 +75,32 @@ class _OpenTripMapExploreScreenState extends State<OpenTripMapExploreScreen> {
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1300),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _header(notifier),
-              if (notifier.isStale) _staleBanner(notifier),
-              Expanded(child: _content(notifier)),
-            ],
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final columns = width >= 1000
+                  ? 4
+                  : width >= 600
+                  ? 3
+                  : width >= 360
+                  ? 2
+                  : 1;
+
+              return RefreshIndicator(
+                onRefresh: notifier.retry,
+                child: CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
+                    SliverToBoxAdapter(child: _header(notifier)),
+                    if (notifier.isStale)
+                      SliverToBoxAdapter(child: _staleBanner(notifier)),
+                    _results(notifier, columns),
+                    const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                  ],
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -87,50 +108,79 @@ class _OpenTripMapExploreScreenState extends State<OpenTripMapExploreScreen> {
   }
 
   Widget _header(OpenTripMapExploreNotifier notifier) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Discover hidden places',
-            style: Theme.of(context).textTheme.headlineSmall,
+            'DISCOVER THE WORLD',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: colors.primary,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 2.3,
+            ),
           ),
-          const SizedBox(height: 8),
-          const Text('Explore natural wonders around the world.'),
-          const SizedBox(height: 16),
+          const SizedBox(height: 9),
+          Text('Discover hidden places', style: theme.textTheme.headlineLarge),
+          const SizedBox(height: 7),
+          Text(
+            'Explore natural wonders around the world.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurface.withValues(alpha: 0.75),
+            ),
+          ),
+          const SizedBox(height: 22),
           DebouncedDestinationSearch(
             key: ValueKey(_searchResetVersion),
             onSearch: _searchWorldwide,
           ),
-          const SizedBox(height: 16),
-          Text(
-            'Popular destinations',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 24),
+          _featuredBanner(notifier),
+          const SizedBox(height: 25),
+          Text('Popular destinations', style: theme.textTheme.headlineSmall),
+          const SizedBox(height: 14),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: ExploreRegion.values.map((region) {
-              return ChoiceChip(
-                label: Text(region.title),
-                selected: notifier.region == region,
-                onSelected: notifier.isLoading
-                    ? null
-                    : (_) => _selectRegion(notifier, region),
-              );
-            }).toList(),
+            spacing: 9,
+            runSpacing: 10,
+            children: [
+              for (final region in ExploreRegion.values)
+                ChoiceChip(
+                  label: Text(region.title),
+                  selected: notifier.region == region,
+                  showCheckmark: true,
+                  checkmarkColor: colors.primary,
+                  selectedColor: colors.primaryContainer,
+                  backgroundColor: colors.surface,
+                  side: BorderSide(color: colors.outline, width: 1),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(26),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 10,
+                  ),
+                  onSelected: notifier.isLoading
+                      ? null
+                      : (_) => _selectRegion(notifier, region),
+                ),
+            ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 25),
           Row(
             children: [
-              const Icon(Icons.place_outlined, size: 19),
-              const SizedBox(width: 6),
+              Icon(Icons.place_outlined, color: colors.primary, size: 21),
+              const SizedBox(width: 7),
               Expanded(
                 child: Text(
                   'Natural places near ${notifier.locationLabel}',
-                  style: Theme.of(context).textTheme.bodyMedium,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontFamily: null,
+                    fontSize: 16,
+                  ),
                 ),
               ),
             ],
@@ -140,33 +190,90 @@ class _OpenTripMapExploreScreenState extends State<OpenTripMapExploreScreen> {
     );
   }
 
-  Widget _staleBanner(OpenTripMapExploreNotifier notifier) {
-    final cachedAt = notifier.cacheSavedAt;
+  Widget _featuredBanner(OpenTripMapExploreNotifier notifier) {
+    final colors = Theme.of(context).colorScheme;
 
-    final age = cachedAt == null
-        ? 'Cache age unknown'
-        : _formatAge(DateTime.now().difference(cachedAt));
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Material(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
+    return Material(
+      color: colors.primary,
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: notifier.isLoading
+            ? null
+            : () => _selectRegion(notifier, ExploreRegion.almaty),
+        child: SizedBox(
+          width: double.infinity,
+          height: 190,
+          child: Stack(
+            fit: StackFit.expand,
             children: [
-              const Icon(Icons.cloud_off_outlined),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Offline: showing saved places. $age.',
-                  style: Theme.of(context).textTheme.bodySmall,
+              Image.asset(
+                'assets/places/almaty.jpg',
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) {
+                  return ColoredBox(color: colors.primary);
+                },
+              ),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      Color(0xEF13291A),
+                      Color(0xAE1A3B24),
+                      Color(0x00224429),
+                    ],
+                  ),
                 ),
               ),
-              TextButton(
-                onPressed: notifier.isLoading ? null : notifier.retry,
-                child: const Text('Retry'),
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Text(
+                            'FEATURED DESTINATION',
+                            style: TextStyle(
+                              color: Color(0xFFE9EEDB),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 2,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Hidden valleys\nof Central Asia',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontFamily: 'serif',
+                              fontSize: 27,
+                              fontWeight: FontWeight.w700,
+                              height: 1.07,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          const Text(
+                            'Discover the nature of Almaty.',
+                            style: TextStyle(
+                              color: Color(0xFFF3F2E7),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    CircleAvatar(
+                      radius: 22,
+                      backgroundColor: const Color(0xFFDCE8CA),
+                      child: Icon(Icons.arrow_forward, color: colors.primary),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -175,118 +282,129 @@ class _OpenTripMapExploreScreenState extends State<OpenTripMapExploreScreen> {
     );
   }
 
+  Widget _staleBanner(OpenTripMapExploreNotifier notifier) {
+    final savedAt = notifier.cacheSavedAt;
+    final age = savedAt == null
+        ? 'Cache age unknown'
+        : _formatAge(DateTime.now().difference(savedAt));
+    final colors = Theme.of(context).colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: colors.primaryContainer,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: colors.outline),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.cloud_off_outlined, color: colors.primary),
+            const SizedBox(width: 8),
+            Expanded(child: Text('Offline: showing saved places. $age.')),
+            TextButton(
+              onPressed: notifier.isLoading ? null : notifier.retry,
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   String _formatAge(Duration age) {
-    if (age.isNegative || age.inMinutes < 1) {
-      return 'Saved just now';
-    }
-
-    if (age.inMinutes < 60) {
-      return 'Saved ${age.inMinutes} min ago';
-    }
-
-    if (age.inHours < 24) {
-      return 'Saved ${age.inHours} h ago';
-    }
-
+    if (age.isNegative || age.inMinutes < 1) return 'Saved just now';
+    if (age.inMinutes < 60) return 'Saved ${age.inMinutes} min ago';
+    if (age.inHours < 24) return 'Saved ${age.inHours} h ago';
     return 'Saved ${age.inDays} d ago';
   }
 
-  Widget _content(OpenTripMapExploreNotifier notifier) {
+  Widget _results(OpenTripMapExploreNotifier notifier, int columns) {
     if (notifier.isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const SliverToBoxAdapter(
+        child: SizedBox(
+          height: 190,
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      );
     }
 
     final error = notifier.error;
-
     if (error != null) {
-      return _errorState(notifier, apiErrorMessage(error));
+      return SliverToBoxAdapter(
+        child: _messageState(
+          icon: Icons.error_outline,
+          text: apiErrorMessage(error),
+          buttonText: 'Retry',
+          onRetry: notifier.retry,
+        ),
+      );
     }
 
     if (notifier.isEmpty) {
-      return _emptyState(notifier);
+      return SliverToBoxAdapter(
+        child: _messageState(
+          icon: Icons.travel_explore,
+          text: 'No natural places found in this area.',
+          buttonText: 'Try again',
+          onRetry: notifier.retry,
+        ),
+      );
     }
 
-    return _placesList(notifier);
-  }
-
-  Widget _errorState(OpenTripMapExploreNotifier notifier, String message) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.error_outline, size: 56),
-          const SizedBox(height: 12),
-          Text(message, textAlign: TextAlign.center),
-          const SizedBox(height: 12),
-          FilledButton(onPressed: notifier.retry, child: const Text('Retry')),
-        ],
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      sliver: SliverGrid(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: columns,
+          mainAxisSpacing: 14,
+          crossAxisSpacing: 14,
+          mainAxisExtent: columns == 1 ? 290 : 245,
+        ),
+        delegate: SliverChildBuilderDelegate(
+          (context, index) => _PlaceCard(
+            place: notifier.places[index],
+            regionKey: notifier.region?.name ?? notifier.locationLabel,
+          ),
+          childCount: notifier.places.length,
+        ),
       ),
     );
   }
 
-  Widget _emptyState(OpenTripMapExploreNotifier notifier) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.travel_explore, size: 48),
-          const SizedBox(height: 12),
-          const Text(
-            'No natural places found in this area.',
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 12),
-          FilledButton(
-            onPressed: notifier.retry,
-            child: const Text('Try again'),
-          ),
-        ],
+  Widget _messageState({
+    required IconData icon,
+    required String text,
+    required String buttonText,
+    required VoidCallback onRetry,
+  }) {
+    return SizedBox(
+      height: 210,
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 43),
+            const SizedBox(height: 10),
+            Text(text, textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: onRetry, child: Text(buttonText)),
+          ],
+        ),
       ),
-    );
-  }
-
-  Widget _placesList(OpenTripMapExploreNotifier notifier) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= 600;
-
-        return RefreshIndicator(
-          onRefresh: notifier.retry,
-          child: isWide
-              ? GridView.builder(
-                  padding: const EdgeInsets.all(16),
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 430,
-                    mainAxisExtent: 152,
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                  ),
-                  itemCount: notifier.places.length,
-                  itemBuilder: (context, index) {
-                    return _PlaceCard(place: notifier.places[index]);
-                  },
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: notifier.places.length,
-                  itemBuilder: (context, index) {
-                    return _PlaceCard(place: notifier.places[index]);
-                  },
-                ),
-        );
-      },
     );
   }
 }
 
 class _PlaceCard extends StatelessWidget {
-  const _PlaceCard({required this.place});
+  const _PlaceCard({required this.place, required this.regionKey});
 
   final OpenTripMapPlace place;
+  final String regionKey;
 
   void _openDetails(BuildContext context) {
     final repository = context.read<OpenTripMapSource>();
-
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) =>
@@ -295,54 +413,82 @@ class _PlaceCard extends StatelessWidget {
     );
   }
 
-  Widget _thumbnail(BuildContext context) {
-    return OpenTripMapPlaceImage(
-      key: ValueKey(place.xid),
-      xid: place.xid,
-      source: context.read<OpenTripMapSource>(),
-      width: 104,
-      height: 104,
-    );
-  }
-
-  Widget _placeInformation(BuildContext context) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          place.name,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: 6),
-        Text(place.category, style: Theme.of(context).textTheme.bodySmall),
-        if (place.distance case final double distance)
-          Text(
-            '${(distance / 1000).toStringAsFixed(1)} km away',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Card(
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final distance = place.distance;
+
+    return Material(
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(19),
+        side: BorderSide(color: colors.outline, width: 1),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => _openDetails(context),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              _thumbnail(context),
-              const SizedBox(width: 12),
-              Expanded(child: _placeInformation(context)),
-              const Icon(Icons.chevron_right),
-            ],
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(5),
+                child: OpenTripMapPlaceImage(
+                  key: ValueKey(place.xid),
+                  xid: place.xid,
+                  source: context.read<OpenTripMapSource>(),
+                  regionKey: regionKey,
+                  placeName: place.name,
+                  latitude: place.latitude,
+                  longitude: place.longitude,
+                  width: double.infinity,
+                  height: double.infinity,
+                  radius: 15,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(11, 7, 8, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          place.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          distance == null
+                              ? place.category
+                              : '${place.category} · '
+                                    '${(distance / 1000).toStringAsFixed(1)} km away',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  CircleAvatar(
+                    radius: 16,
+                    backgroundColor: colors.primaryContainer,
+                    child: Icon(
+                      Icons.arrow_forward,
+                      color: colors.primary,
+                      size: 17,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

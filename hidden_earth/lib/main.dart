@@ -9,6 +9,7 @@ import 'core/api/unauthorized_handling_client.dart';
 import 'core/cache/offline_cache_store_factory.dart';
 import 'core/env.dart';
 import 'core/storage/secure_store.dart';
+import 'core/theme/hidden_earth_theme.dart';
 
 import 'features/account/providers/auth_notifier.dart';
 import 'features/account/providers/theme_settings_notifier.dart';
@@ -31,36 +32,21 @@ import 'features/explore/repositories/opentripmap_repository.dart';
 import 'features/explore/repositories/opentripmap_source.dart';
 import 'features/explore/screens/opentripmap_explore_screen.dart';
 
-// =====================================================
-// APPLICATION ENTRY POINT
-// =====================================================
-
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 1. Load saved theme settings.
   final themeNotifier = ThemeSettingsNotifier(
     SharedPrefsThemeSettingsRepository(SharedPreferencesAsync()),
   );
-
   await themeNotifier.load();
 
-  // 2. Initialize demo authentication.
   final authRepository = DemoAuthRepository(
     SecureSessionStore(FlutterSecureStorage()),
   );
-
   final authNotifier = AuthNotifier(authRepository);
-
-  // Restore the previously saved login session.
   await authNotifier.restore();
 
-  // =====================================================
-  // OPENTRIPMAP REPOSITORY
-  // =====================================================
-
   final OpenTripMapSource exploreRepository;
-
   if (Env.useFakes) {
     exploreRepository = FakeOpenTripMapRepository();
   } else {
@@ -69,73 +55,47 @@ Future<void> main() async {
       host: Env.host,
       secureStore: FlutterSecureStore(FlutterSecureStorage()),
     );
-
-    // F9: Offline caching for OpenTripMap.
     exploreRepository = CachedOpenTripMapSource(
       OpenTripMapRepository(apiClient, apiKey: Env.openTripMapApiKey),
       createOfflineCacheStore(),
     );
   }
 
-  // =====================================================
-  // MOCKAPI COLLECTION REPOSITORY
-  // =====================================================
-
   final SavedPlaceRepository collectionRepository;
-
   if (Env.useFakes) {
     collectionRepository = FakeSavedPlaceRepository();
   } else {
-    // F10: HTTP 401 expires the demo session.
     final collectionClient = UnauthorizedHandlingClient(
       createHttpClient(),
       onUnauthorized: authNotifier.expireSession,
     );
-
     collectionRepository = HttpSavedPlaceRepository(collectionClient);
   }
-
-  // =====================================================
-  // DEPENDENCY INJECTION
-  // =====================================================
 
   runApp(
     MultiProvider(
       providers: [
-        // Theme settings.
         ChangeNotifierProvider<ThemeSettingsNotifier>.value(
           value: themeNotifier,
         ),
-
-        // Authentication.
         ChangeNotifierProvider<AuthNotifier>.value(value: authNotifier),
-
-        // OpenTripMap repository.
         Provider<OpenTripMapSource>.value(value: exploreRepository),
-
-        // Explore state.
         ChangeNotifierProvider<OpenTripMapExploreNotifier>(
           create: (context) {
             final savedDestination = context
                 .read<ThemeSettingsNotifier>()
                 .defaultDestination;
-
             final initialRegion = ExploreRegion.values.firstWhere(
               (region) => region.name == savedDestination,
               orElse: () => ExploreRegion.uyuni,
             );
-
             return OpenTripMapExploreNotifier(
               exploreRepository,
               initialRegion: initialRegion,
             );
           },
         ),
-
-        // Saved places repository.
         Provider<SavedPlaceRepository>.value(value: collectionRepository),
-
-        // Saved places state.
         ChangeNotifierProvider<CollectionNotifier>(
           create: (_) => CollectionNotifier(collectionRepository),
         ),
@@ -145,10 +105,6 @@ Future<void> main() async {
   );
 }
 
-// =====================================================
-// HIDDEN EARTH APP
-// =====================================================
-
 class HiddenEarthApp extends StatelessWidget {
   const HiddenEarthApp({super.key});
 
@@ -156,34 +112,12 @@ class HiddenEarthApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final themeSettings = context.watch<ThemeSettingsNotifier>();
 
-    const seedColor = Color(0xFF173B32);
-
     return MaterialApp(
       title: 'Hidden Earth',
       debugShowCheckedModeBanner: false,
-
-      // Light theme.
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: seedColor,
-          brightness: Brightness.light,
-        ),
-      ),
-
-      // Dark theme.
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: seedColor,
-          brightness: Brightness.dark,
-        ),
-      ),
-
-      // Persistent theme selection.
+      theme: HiddenEarthTheme.light,
+      darkTheme: HiddenEarthTheme.dark,
       themeMode: themeSettings.themeMode,
-
-      // Missing API key protection.
       home: !Env.useFakes && Env.openTripMapApiKey.isEmpty
           ? const Scaffold(
               body: Center(
@@ -200,35 +134,21 @@ class HiddenEarthApp extends StatelessWidget {
   }
 }
 
-// =====================================================
-// AUTH GATE
-// =====================================================
-
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthNotifier>();
-
-    // Waiting for session restoration.
     if (!auth.initialized) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-
-    // Not authenticated: show Login.
     if (!auth.isSignedIn) {
       return const LoginScreen();
     }
-
-    // Authenticated: show main application.
     return const HiddenEarthHome();
   }
 }
-
-// =====================================================
-// MAIN NAVIGATION
-// =====================================================
 
 class HiddenEarthHome extends StatefulWidget {
   const HiddenEarthHome({super.key});
@@ -243,11 +163,8 @@ class _HiddenEarthHomeState extends State<HiddenEarthHome> {
   @override
   void initState() {
     super.initState();
-
-    // Load My Places after successful login.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-
       context.read<CollectionNotifier>().load();
     });
   }
@@ -258,30 +175,19 @@ class _HiddenEarthHomeState extends State<HiddenEarthHome> {
       body: IndexedStack(
         index: _selectedIndex,
         children: [
-          // Explore.
           const OpenTripMapExploreScreen(),
-
-          // Saved places.
           const MyPlacesScreen(),
-
-          // Profile.
           ProfileScreen(
             onOpenMyPlaces: () {
-              setState(() {
-                _selectedIndex = 1;
-              });
+              setState(() => _selectedIndex = 1);
             },
           ),
         ],
       ),
-
-      // Bottom navigation.
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) {
-          setState(() {
-            _selectedIndex = index;
-          });
+          setState(() => _selectedIndex = index);
         },
         destinations: const [
           NavigationDestination(

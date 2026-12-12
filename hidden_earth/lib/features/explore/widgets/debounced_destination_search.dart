@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+/// Keeps the original 500 ms debounce and server-side destination search.
 class DebouncedDestinationSearch extends StatefulWidget {
   const DebouncedDestinationSearch({super.key, required this.onSearch});
 
@@ -19,9 +20,7 @@ class _DebouncedDestinationSearchState
 
   void _scheduleSearch(String value) {
     _debounce?.cancel();
-
     final query = value.trim();
-
     if (query.length < 3) return;
 
     _debounce = Timer(const Duration(milliseconds: 500), () {
@@ -32,11 +31,8 @@ class _DebouncedDestinationSearchState
 
   void _submit(String value) {
     _debounce?.cancel();
-
     final query = value.trim();
-
     if (query.length < 3) return;
-
     widget.onSearch(query);
   }
 
@@ -49,17 +45,30 @@ class _DebouncedDestinationSearchState
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final roundBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(32),
+      borderSide: BorderSide(color: colors.outline, width: 1.4),
+    );
+
     return TextField(
       controller: _controller,
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
-        labelText: 'Search city or country',
-        hintText: 'Kyoto, Almaty, Paris...',
-        prefixIcon: const Icon(Icons.search),
-        border: const OutlineInputBorder(),
+        hintText: 'Search city or country',
+        filled: true,
+        fillColor: colors.surface,
+        border: roundBorder,
+        enabledBorder: roundBorder,
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(32),
+          borderSide: BorderSide(color: colors.primary, width: 2),
+        ),
+        contentPadding: const EdgeInsets.symmetric(vertical: 18),
+        prefixIcon: Icon(Icons.search, color: colors.primary),
         suffixIcon: IconButton(
           tooltip: 'Search destination',
-          icon: const Icon(Icons.arrow_forward),
+          icon: Icon(Icons.arrow_forward, color: colors.primary),
           onPressed: () => _submit(_controller.text),
         ),
       ),
